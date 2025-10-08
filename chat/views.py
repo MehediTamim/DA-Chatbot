@@ -6,7 +6,7 @@ from .models import ChatSession, ChatMessage
 from .serializers import ChatRequestSerializer, ChatMessageSerializer, ChatSessionSerializer
 from .agent_service import AgentService
 from .generate_title import generate_title
-from core.response_utils import APIResponse
+from core.response import APIResponse
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 import json

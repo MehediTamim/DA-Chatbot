@@ -5,7 +5,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from .models import Document
 from .serializers import DocumentUploadSerializer, DocumentSerializer
 from .services import DocumentService
-from core.response_utils import APIResponse
+from core.response import APIResponse
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 import time

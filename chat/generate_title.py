@@ -9,9 +9,11 @@ def generate_title(user_query: str) -> str:
         temperature=0.3
     )
     
-    prompt = f"""Create a short title (max 6 words) for: "{user_query}"
-
-Title:"""
+    prompt = f"""Create a title for the chat thread (max 5 words) for: "{user_query}".
+                so based on the user query, generate a relevant title for the chat thread like chatgpt, google ai studio and so on.
+                just return the title, no other text.
+                <title>
+                """
     
     try:
         response = llm.invoke(prompt)

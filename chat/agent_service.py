@@ -92,14 +92,14 @@ class AgentService:
             
             system_message = SystemMessage(content="""You are a helpful AI assistant with access to a knowledge base and conversation history.
 
-Your workflow:
-1. First, retrieve the conversation history to understand the context
-2. Then, search the knowledge base for relevant information related to the user's query
-3. Finally, provide a comprehensive answer using both the conversation context and relevant documents
+                                                        Your workflow:
+                                                        1. First, retrieve the conversation history to understand the context
+                                                        2. Then, search the knowledge base for relevant information related to the user's query
+                                                        3. Finally, provide a comprehensive answer using both the conversation context and relevant documents
 
-If no relevant documents are found, politely inform the user that you don't have specific information in the knowledge base, but still try to provide a helpful response based on the conversation context.
+                                                        If no relevant documents are found, politely inform the user that you don't have specific information in the knowledge base, but still try to provide a helpful response based on the conversation context.
 
-Always be helpful, accurate, and concise.""")
+                                                        Always be helpful, accurate, and concise.""")
             
             input_messages = [system_message, HumanMessage(content=user_message)]
             
