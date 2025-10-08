@@ -21,7 +21,6 @@ class AgentService:
     def _get_chat_history_tool(self, session_id: str):
         @tool
         def get_chat_history() -> str:
-            """Retrieves the last 10 messages from conversation history."""
             try:
                 session = ChatSession.objects.get(id=session_id)
                 messages = list(session.messages.filter(is_active=True).order_by('-created_at')[:10])
@@ -38,13 +37,14 @@ class AgentService:
                 return history
             except ChatSession.DoesNotExist:
                 return "No conversation history found."
+            except Exception as e:
+                return f"Error retrieving chat history: {str(e)}"
         
         return get_chat_history
     
     def _get_document_search_tool(self):
         @tool
         def search_documents(query: str) -> str:
-            """Searches knowledge base for relevant information."""
             try:
                 chunks = self.document_service.search_similar_chunks(query, limit=10)
                 
@@ -87,24 +87,30 @@ class AgentService:
         return workflow.compile()
     
     async def stream_response(self, user_message: str, session_id: str):
-        graph = self._create_graph_for_session(session_id)
-        
-        system_message = SystemMessage(content="""You are a helpful AI assistant with access to a knowledge base and conversation history.
-                                                    Your workflow:
-                                                    1. First, retrieve the conversation history to understand the context
-                                                    2. Then, search the knowledge base for relevant information related to the user's query
-                                                    3. Finally, provide a comprehensive answer using both the conversation context and relevant documents
+        try:
+            graph = self._create_graph_for_session(session_id)
+            
+            system_message = SystemMessage(content="""You are a helpful AI assistant with access to a knowledge base and conversation history.
 
-                                                    If no relevant documents are found, politely inform the user that you don't have specific information in the knowledge base, but still try to provide a helpful response based on the conversation context.
+Your workflow:
+1. First, retrieve the conversation history to understand the context
+2. Then, search the knowledge base for relevant information related to the user's query
+3. Finally, provide a comprehensive answer using both the conversation context and relevant documents
 
-                                                    Always be helpful, accurate, and concise.""")
-        
-        input_messages = [system_message, HumanMessage(content=user_message)]
-        async for event in graph.astream_events({"messages": input_messages}, version="v2"):
-            if event["event"] == "on_chat_model_stream":
-                chunk = event["data"]["chunk"]
-                if hasattr(chunk, 'content') and chunk.content:
-                    yield chunk.content
+If no relevant documents are found, politely inform the user that you don't have specific information in the knowledge base, but still try to provide a helpful response based on the conversation context.
+
+Always be helpful, accurate, and concise.""")
+            
+            input_messages = [system_message, HumanMessage(content=user_message)]
+            
+            async for event in graph.astream_events({"messages": input_messages}, version="v2"):
+                if event["event"] == "on_chat_model_stream":
+                    chunk = event["data"]["chunk"]
+                    if hasattr(chunk, 'content') and chunk.content:
+                        yield chunk.content
+                        
+        except Exception as e:
+            yield f"I apologize, but I encountered an error: {str(e)}. Please try again."
     
     async def get_response(self, user_message: str, session_id: str) -> str:
         return "".join([chunk async for chunk in self.stream_response(user_message, session_id)])

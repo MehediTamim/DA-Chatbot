@@ -10,8 +10,8 @@ def generate_title(user_query: str) -> str:
     )
     
     prompt = f"""Create a short title (max 6 words) for: "{user_query}"
-                Title:
-            """
+
+Title:"""
     
     try:
         response = llm.invoke(prompt)

@@ -4,12 +4,12 @@ from django.conf import settings
 from .models import Document, DocumentChunk
 import os
 
+
 class DocumentService:
     def __init__(self):
         self.embeddings = GoogleGenerativeAIEmbeddings(
-            model="models/gemini-embedding-001",
-            google_api_key=os.getenv('GEMINI_API_KEY'),
-            task_type="RETRIEVAL_QUERY"
+            model="models/embedding-001",
+            google_api_key=os.getenv('GEMINI_API_KEY')
         )
         self.text_splitter = SemanticChunker(
             self.embeddings,
@@ -21,7 +21,7 @@ class DocumentService:
         return [doc.page_content for doc in docs]
     
     def generate_embedding(self, text):
-        return self.embeddings.embed_query(text,output_dimensionality=768)
+        return self.embeddings.embed_query(text)
     
     def process_document(self, document):
         chunks = self.chunk_text(document.original_content)
@@ -39,7 +39,7 @@ class DocumentService:
         
         return document
     
-    def search_similar_chunks(self, query, limit=10):
+    def search_similar_chunks(self, query, limit=5):
         from pgvector.django import CosineDistance
         query_embedding = self.generate_embedding(query)
         
