@@ -50,3 +50,5 @@ class BaseModel(models.Model):
                     self.update_history.extend(copy.deepcopy(update_record))
 
         super().save(*args, **kwargs)
+
+

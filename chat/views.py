@@ -4,24 +4,24 @@ from rest_framework import status
 from django.http import StreamingHttpResponse
 from .models import ChatSession, ChatMessage
 from .serializers import ChatRequestSerializer, ChatMessageSerializer, ChatSessionSerializer
+from .agent_service import AgentService
 from drf_yasg.utils import swagger_auto_schema
+from .generate_title import generate_title
 from drf_yasg import openapi
 import json
 import os
+import uuid
+import asyncio
 
 class ChatAPIView(APIView):
     @swagger_auto_schema(
-        operation_description="Send a message to the chatbot and receive AI response (placeholder for LangGraph integration)",
+        operation_description="Send a message to the chatbot and receive streaming AI response via Server-Sent Events (SSE)",
         request_body=ChatRequestSerializer,
         responses={
             200: openapi.Response(
-                description="Message sent successfully",
+                description="Streaming response with Server-Sent Events",
                 examples={
-                    'application/json': {
-                        'session_id': 'abc-123-uuid',
-                        'message_id': 'msg-456-uuid',
-                        'message': 'Streaming endpoint - integrate with LangGraph agent'
-                    }
+                    'text/event-stream': 'data: {"content": "Hello"}\n\ndata: {"content": " there"}\n\ndata: {"done": true, "session_token": "abc-123"}\n\n'
                 }
             ),
             400: "Bad Request - Invalid input"
@@ -33,28 +33,95 @@ class ChatAPIView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         
-        session_token = serializer.validated_data['session_token']
-        user_message = serializer.validated_data['message']
+        session_token = serializer.validated_data.get('session_token')
+        user_message = serializer.validated_data.get('message')
         
-        session, created = ChatSession.objects.get_or_create(
-            session_token=session_token,
-            defaults={
-                'ip_address': self.get_client_ip(request),
-                'user_agent': request.META.get('HTTP_USER_AGENT', '')
-            }
+        if not session_token or session_token.strip() == '':
+            title = generate_title(user_message)
+            session_token = str(uuid.uuid4())
+            
+            session = ChatSession.objects.create(
+                session_token=session_token,
+                title=title,
+                ip_address=self.get_client_ip(request),
+                user_agent=request.META.get('HTTP_USER_AGENT', '')
+            )
+        else:
+            try:
+                session = ChatSession.objects.get(session_token=session_token)
+            except ChatSession.DoesNotExist:
+                return Response(
+                    {'error': 'Session not found'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+        
+        def event_stream():
+            user_msg = ChatMessage.objects.create(
+                session=session,
+                role='user',
+                content=user_message
+            )
+            
+            yield f"data: {json.dumps({'session_token': session_token, 'session_id': str(session.id)})}\n\n"
+            agent_service = AgentService()
+            assistant_content = ""
+            try:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                
+                async def stream_generator():
+                    nonlocal assistant_content
+                    async for chunk in agent_service.stream_response(user_message, str(session.id)):
+                        assistant_content += chunk
+                        yield chunk
+                
+                async def run_stream():
+                    async for chunk in stream_generator():
+                        yield chunk
+                
+                async_gen = run_stream()
+                
+                while True:
+                    try:
+                        chunk = loop.run_until_complete(async_gen.__anext__())
+                        yield f"data: {json.dumps({'content': chunk})}\n\n"
+                    except StopAsyncIteration:
+                        break
+                
+                loop.close()
+                
+                if assistant_content:
+                    ChatMessage.objects.create(
+                        session=session,
+                        role='assistant',
+                        content=assistant_content
+                    )
+                else:
+                    assistant_content = "I apologize, but I couldn't generate a response. Please try again."
+                    ChatMessage.objects.create(
+                        session=session,
+                        role='assistant',
+                        content=assistant_content
+                    )
+                
+                yield f"data: {json.dumps({'done': True, 'session_token': session_token})}\n\n"
+                
+            except Exception as e:
+                error_message = f"An error occurred: {str(e)}"
+                yield f"data: {json.dumps({'error': error_message})}\n\n"
+                ChatMessage.objects.create(
+                    session=session,
+                    role='assistant',
+                    content=error_message
+                )
+        
+        response = StreamingHttpResponse(
+            event_stream(),
+            content_type='text/event-stream'
         )
-        
-        user_msg = ChatMessage.objects.create(
-            session=session,
-            role='user',
-            content=user_message
-        )
-        
-        return Response({
-            'session_id': str(session.id),
-            'message_id': str(user_msg.id),
-            'message': 'Streaming endpoint - integrate with LangGraph agent'
-        })
+        response['Cache-Control'] = 'no-cache'
+        response['X-Accel-Buffering'] = 'no'
+        return response
     
     def get_client_ip(self, request):
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')

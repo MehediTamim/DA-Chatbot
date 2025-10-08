@@ -16,3 +16,5 @@ class DocumentUploadSerializer(serializers.Serializer):
         if value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError("File size must not exceed 5MB")
         return value
+
+

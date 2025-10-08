@@ -19,7 +19,7 @@ class ChatSessionSerializer(serializers.ModelSerializer):
         return obj.messages.filter(is_active=True).count()
 
 class ChatRequestSerializer(serializers.Serializer):
-    session_token = serializers.CharField(max_length=255)
+    session_token = serializers.CharField(max_length=255, required=False, allow_blank=True)
     message = serializers.CharField()
 
 class MessageHistorySerializer(serializers.ModelSerializer):

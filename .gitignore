@@ -17,4 +17,4 @@ staticfiles/
 *~
 .venv
 *.pdf
-
+api_documentation
