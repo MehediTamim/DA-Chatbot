@@ -96,6 +96,14 @@ data: {"content": " there"}
 data: {"done": true, "session_token": "uuid"}
 ```
 
+**Screenshots:**
+
+*Chat streaming without session token:*
+![Chat Streaming Without Session Token](images/ChatStreaminResponseWithoutSessionToken.png)
+
+*Chat streaming with session token:*
+![Chat Streaming With Session Token](images/ChatStreaminResponseWithSessionToken.png)
+
 ### 2. Message History
 **GET** `/api/chat/session/{session_id}/messages/`
 
@@ -116,6 +124,11 @@ data: {"done": true, "session_token": "uuid"}
 }
 ```
 
+**Screenshot:**
+
+*Session messages view:*
+![Session Messages](images/SessionMessages.png)
+
 ### 3. Document Upload
 **POST** `/api/document/`
 
@@ -134,6 +147,11 @@ data: {"done": true, "session_token": "uuid"}
   }
 }
 ```
+
+**Screenshot:**
+
+*Document upload interface:*
+![Document Upload](images/DocumentUpload.png)
 
 ## System Architecture
 
